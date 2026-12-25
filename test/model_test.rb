@@ -199,6 +199,84 @@ class ModelTest < Minitest::Test
     assert_empty user.changes unless mongoid?
   end
 
+  def test_dirty_update_to_nil
+    original_name = "Test"
+    original_email = "test@example.org"
+
+    User.create!(name: original_name, email: original_email)
+    user = User.last
+
+    user.name = nil
+    user.email = nil
+
+    assert_nil user.name
+    assert_nil user.email
+
+    assert user.name_changed?
+    assert user.email_changed?
+    assert user.changed?
+
+    if !mongoid?
+      assert user.will_save_change_to_name?
+      assert user.will_save_change_to_email?
+    end
+
+    assert_equal original_name, user.name_was
+    assert_equal original_email, user.email_was
+
+    if !mongoid?
+      assert_equal original_name, user.name_in_database
+      assert_equal original_email, user.email_in_database
+    end
+
+    assert_equal [original_name, nil], user.name_change
+    assert_equal [original_email, nil], user.email_change
+    assert_equal [original_name, nil], user.changes["name"]
+    assert_equal [original_email, nil], user.changes["email"] unless mongoid?
+
+    user.save!
+
+    assert_equal [original_name, nil], user.previous_changes["name"]
+    if !mongoid?
+      assert user.saved_change_to_name?
+      assert user.saved_change_to_email?
+      assert_equal original_name, user.name_before_last_save
+      assert_equal original_email, user.email_before_last_save
+      assert_equal [original_email, nil], user.previous_changes["email"]
+    end
+
+    assert !user.name_changed?
+    assert !user.email_changed?
+    assert_nil user.name_was
+    assert_nil user.email_was
+  end
+
+  def test_dirty_update_to_nil_validation
+    post = Post.create!(title: "Hello World")
+    post = Post.find(post.id)
+
+    post.title = nil
+    assert !post.valid?
+    assert post.title_changed?
+    assert_equal "Hello World", post.title_was
+
+    if mongoid?
+      assert_equal "Hello World", post.reset_title!
+    else
+      post.restore_title!
+    end
+    assert_equal "Hello World", post.title
+    assert !post.title_changed?
+    assert post.valid?
+  end
+
+  def test_dup
+    User.create!(email: "test@example.org")
+    user = User.last
+    duped = user.dup
+    assert_equal "test@example.org", duped.email
+  end
+
   def test_dirty_type_cast
     skip if mongoid?
 
@@ -439,6 +517,22 @@ class ModelTest < Minitest::Test
     user.save!
 
     assert_equal "new@example.org", User.last.email
+  end
+
+  def test_write_attribute_nil
+    skip if mongoid?
+
+    User.create!(email: "test@example.org")
+    user = User.last
+    assert_equal "test@example.org", user.email
+
+    user.write_attribute(:email, nil)
+    assert_nil user.email
+    assert user.email_changed?
+    assert_equal "test@example.org", user.email_was
+
+    user.save!
+    assert_nil User.last.email
   end
 
   def test_nil

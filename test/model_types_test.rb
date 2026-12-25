@@ -81,6 +81,24 @@ class ModelTypesTest < Minitest::Test
     assert_attribute :born_on, "invalid", expected: nil
   end
 
+  def test_date_invalid_before_type_cast
+    born_on = Date.current
+    User.create!(born_on: born_on, born_on2: born_on)
+    user = User.last
+
+    user.born_on = "invalid"
+    user.born_on2 = "invalid"
+
+    assert_nil user.born_on
+    assert_nil user.born_on2
+    assert_equal "invalid", user.born_on_before_type_cast
+    assert_equal "invalid", user.born_on2_before_type_cast
+    assert user.born_on_changed?
+    assert user.born_on2_changed?
+    assert_equal born_on, user.born_on_was
+    assert_equal born_on, user.born_on2_was
+  end
+
   def test_datetime
     skip if mysql?
 
@@ -372,6 +390,21 @@ class ModelTypesTest < Minitest::Test
     assert_equal({}, user.info2)
   end
 
+  def test_hash_dirty_nil
+    User.create!(info: {a: 1}, info2: {a: 1})
+    user = User.last
+
+    user.info = nil
+    user.info2 = nil
+
+    assert_equal({}, user.info)
+    assert_equal({}, user.info2)
+    assert user.info_changed?
+    assert user.info2_changed?
+    assert_equal({a: 1}, user.info_was)
+    assert_equal({a: 1}, user.info2_was)
+  end
+
   def test_array
     coordinates = [1, 2, 3]
     assert_attribute :coordinates, coordinates, format: coordinates.to_yaml
@@ -417,6 +450,21 @@ class ModelTypesTest < Minitest::Test
     user = User.create!
     assert_equal [], user.coordinates
     assert_equal [], user.coordinates2
+  end
+
+  def test_array_dirty_nil
+    User.create!(coordinates: [1, 2], coordinates2: [1, 2])
+    user = User.last
+
+    user.coordinates = nil
+    user.coordinates2 = nil
+
+    assert_equal [], user.coordinates
+    assert_equal [], user.coordinates2
+    assert user.coordinates_changed?
+    assert user.coordinates2_changed?
+    assert_equal [1, 2], user.coordinates_was
+    assert_equal [1, 2], user.coordinates2_was
   end
 
   def test_serialize_json
