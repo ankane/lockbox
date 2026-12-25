@@ -506,7 +506,7 @@ module Lockbox
             # possibly keep track of decrypted attributes directly in the future
             # Hash serializer returns {} when nil, Array serializer returns [] when nil
             # check for this explicitly as a layer of safety
-            if message.nil? || ((message == {} || message == []) && activerecord && @attributes[name.to_s].value_before_type_cast.nil?)
+            if (message.nil? || ((message == {} || message == []) && activerecord)) && (!activerecord || (@attributes[name.to_s].value_before_type_cast.nil? && !@attributes[name.to_s].changed?))
               ciphertext = send(encrypted_attribute)
 
               # keep original message for empty hashes and arrays
